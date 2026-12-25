@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>수출입 원가 계산기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* 표 내부 입력 필드 스타일 */
+    .tbl-input {
+      width: 100%;
+      padding: 0.375rem 0.5rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.5rem;
+      background-color: #ffffff;
+      color: #0f172a;
+      font-size: 0.8125rem;
+      text-align: right;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .tbl-input:focus {
+      outline: none;
+      border-color: #4f46e5;
+      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.15);
+    }
+    .tbl-select {
+      padding: 0.375rem 0.5rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.5rem;
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tbl-select:focus {
+      outline: none;
+      border-color: #4f46e5;
+    }
+    .tbl-note {
+      width: 100%;
+      padding: 0.35rem 0.5rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.5rem;
+      background-color: #f8fafc;
+      color: #334155;
+      font-size: 0.75rem;
+      text-align: left;
+      transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+    }
+    .tbl-note:focus {
+      outline: none;
+      background-color: #ffffff;
+      border-color: #4f46e5;
+      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.12);
+    }
+    /* 섹션 구분 스페이서 행 */
+    .section-spacer td {
+      height: 20px;
+      padding: 0 !important;
+      background-color: #f1f5f9 !important;
+      border: none !important;
+    }
+    /* 스크롤바 정돈 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- 상단 헤더 + 실시간 공유 스트립 + 제품 관리 바 -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-lg border-b border-slate-800">
+    <!-- 1단: 브랜드 / 환율 / CSV -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">수출입 원가 계산기</h1>
+          <p class="text-[11px] text-slate-400">원가·마진·이익분배·지불 시뮬레이션 (JPY / KRW / USD)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnCSV" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          CSV 다운로드
+        </button>
+      </div>
+    </div>
+
+    <!-- 2단: 제품 관리 바 (제일 위에서 제품 선택/추가/저장/삭제) -->
+    <div class="bg-slate-800/95 border-t border-slate-700/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+          <label for="productSelect" class="text-xs font-semibold text-slate-300 shrink-0">제품 선택</label>
+          <select id="productSelect" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-600 text-xs font-semibold text-white min-w-[200px] sm:min-w-[260px] focus:outline-none focus:ring-2 focus:ring-indigo-400 cursor-pointer"></select>
+          <input id="productNameInput" type="text" placeholder="제품명 입력" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-600 text-xs text-white w-40 sm:w-52 focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btnOpenAddModal" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer">+ 새 제품</button>
+          <button id="btnSaveProduct" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-700 hover:bg-slate-600 text-white border border-slate-500 transition cursor-pointer">저장</button>
+          <button id="btnOpenDeleteModal" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-rose-600/90 hover:bg-rose-500 text-white transition cursor-pointer">삭제</button>
+          <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-600 text-[11px] font-medium text-slate-300 tabular-nums">
+            <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>확인 중
+          </span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 환율 바 -->
+  <section class="bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="font-bold text-slate-800">일일 환율 (JPY 기준)</span>
+        <label class="inline-flex items-center gap-1.5 text-slate-600">
+          <span>1 USD =</span>
+          <input id="fxUsdToJpy" type="number" step="0.01" class="w-24 px-2 py-1 rounded-md border border-slate-300 text-right font-semibold tabular-nums focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+          <span class="font-semibold text-slate-700">JPY</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 text-slate-600">
+          <span>1 KRW =</span>
+          <input id="fxKrwToJpy" type="number" step="0.0001" class="w-24 px-2 py-1 rounded-md border border-slate-300 text-right font-semibold tabular-nums focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+          <span class="font-semibold text-slate-700">JPY</span>
+        </label>
+        <span id="fxUpdatedAt" class="text-[11px] text-slate-400">환율 확인 중...</span>
+      </div>
+      <button id="btnRefreshFx" type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold border border-slate-300 transition cursor-pointer">
+        환율 새로고침
+      </button>
+    </div>
+  </section>
+
+  <!-- 메인 표 워크스페이스 -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
+
+    <!-- 표 1: 원가 및 비용 입력/환산 표 -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">표 1. 원가 및 비용 입력/환산 표</h2>
+          <p class="text-[11px] text-slate-500">거래조건, 수출국, 국제물류, 수입국 항목을 통화(JPY/KRW/USD)별로 입력하면 JPY로 자동 환산됩니다.</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <label for="incotermsSelect" class="font-semibold text-slate-700">거래조건</label>
+            <select id="incotermsSelect" class="tbl-select">
+              <option value="EXW">EXW (공장인도)</option>
+              <option value="FOB" selected>FOB (본선인도)</option>
+              <option value="CIF">CIF (운임·보험료포함인도)</option>
+              <option value="CFR">CFR (운임포함인도)</option>
+              <option value="DAP">DAP (도착지인도)</option>
+              <option value="DDP">DDP (관세지급반입인도)</option>
+            </select>
+            <span id="incotermsNote" class="text-[11px] text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md font-medium">수출항 본선 적재까지 수출자 부담</span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-900 text-slate-100 text-[11px] uppercase tracking-wider">
+              <th class="py-2.5 px-3 w-24">구분</th>
+              <th class="py-2.5 px-3 min-w-[140px]">항목</th>
+              <th class="py-2.5 px-3 w-28">통화 / 방식</th>
+              <th class="py-2.5 px-3 w-36 text-right">입력값</th>
+              <th class="py-2.5 px-3 min-w-[190px]">비고 / 비율</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200 tabular-nums">
+            <!-- 수출국 섹션 헤더 -->
+            <tr class="bg-indigo-50/90 border-t-2 border-indigo-200">
+              <td colspan="5" class="py-2 px-3.5 font-extrabold text-indigo-900 text-xs">
+                <div class="flex items-center justify-between">
+                  <span>1. 수출국 비용</span>
+                  <span class="text-[11px] font-medium text-indigo-700">원가 · MOQ · 실제수량 · 수출국 운송비 · 기타비용 1·2·3</span>
+                </div>
+              </td>
+            </tr>
+            <!-- 수출국 -->
+            <tr class="hover:bg-indigo-50/30">
+              <td class="py-2 px-3 font-bold text-indigo-700 bg-indigo-50/40" rowspan="7">수출국</td>
+              <td class="py-2 px-3 font-semibold text-slate-800">원가 (단가)</td>
+              <td class="py-2 px-3">
+                <select id="unitCostCurrency" class="tbl-select w-full">
+                  <option value="JPY">JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD" selected>USD</option>
+                </select>
+              </td>
+              <td class="py-2 px-3"><input id="unitCost" type="number" step="0.01" class="tbl-input" /></td>
+              <td class="py-2 px-3 text-slate-500">제품 개당 매입 원가</td>
+            </tr>
+            <tr class="hover:bg-indigo-50/30">
+              <td class="py-2 px-3 font-semibold text-slate-800">MOQ</td>
+              <td class="py-2 px-3 text-slate-500 font-semibold">EA</td>
+              <td class="py-2 px-3"><input id="moq" type="number" step="1" placeholder="MOQ" class="tbl-input" /></td>
+              <td class="py-2 px-3 text-slate-500">최소 주문 수량</td>
+            </tr>
+            <tr class="hover:bg-indigo-50/30">
+              <td class="py-2 px-3 font-semibold text-slate-800">실제수량</td>
+              <td class="py-2 px-3 text-slate-500 font-semibold">EA</td>
+              <td class="py-2 px-3"><input id="qty" type="number" step="1" placeholder="실제수량" class="tbl-input" /></td>
+              <td class="py-2 px-3 text-slate-500">실제 발주 수량 (원가×수량 환산)</td>
+            </tr>
+            <tr class="hover:bg-indigo-50/30">
+              <td class="py-2 px-3 font-semibold text-slate-800">수출국 운송비</td>
+              <td class="py-2 px-3">
+                <select id="exportFreightCurrency" class="tbl-select w-full">
+                  <option value="JPY">JPY</option>
+                  <option value="KRW" selected>KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td class="py-2 px-3"><input id="exportFreight" type="number" step="0.01" class="tbl-input" /></td>
+              <td class="py-2 px-3 text-slate-500">수출국 내륙운송·선적 부대비</td>
+            </tr>
+            <tr class="hover:bg-indigo-50/30">
+              <td class="py-2 px-3 font-semibold text-slate-800">기타비용 1</td>
+              <td class="py-2 px-3">
+                <select id="exportOtherCurrency" class="tbl-select w-full">
+                  <option value="JPY">JPY</option>
+                  <option value="KRW" selected>KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td class="py-2 px-3"><input id="exportOther" type="number" step="0.01" class="tbl-input" /></td>
+              <td class="py-2 px-3"><input id="exportOtherNote" type="text" placeholder="기타비용 1 메모 (샘플·검사·부대비 등)" class="tbl-note" /></td>
+            </tr>
+            <tr class="hover:bg-indigo-50/30">
+              <td class="py-2 px-3 font-semibold text-slate-800">기타비용 2</td>
+              <td class="py-2 px-3">
+                <select id="exportOther2Currency" class="tbl-select w-full">
+                  <option value="JPY">JPY</option>
+                  <option value="KRW" selected>KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td class="py-2 px-3"><input id="exportOther2" type="number" step="0.01" class="tbl-input" /></td>
+              <td class="py-2 px-3"><input id="exportOther2Note" type="text" placeholder="기타비용 2 메모" class="tbl-note" /></td>
+            </tr>
+            <tr class="hover:bg-indigo-50/30">
+              <td class="py-2 px-3 font-semibold text-slate-800">기타비용 3</td>
+              <td class="py-2 px-3">
+                <select id="exportOther3Currency" class="tbl-select w-full">
+                  <option value="JPY">JPY</option>
+                  <option value="KRW" selected>KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td class="py-2 px-3"><input id="exportOther3" type="number" step="0.01" class="tbl-input" /></td>
+              <td class="py-2 px-3"><input id="exportOther3Note" type="text" placeholder="기타비용 3 메모" class="tbl-note" /></td>
+            </tr>
+            <!-- 수출국 소계 -->
+            <tr class="bg-indigo-50/70 border-b-2 border-indigo-200 font-bold text-indigo-950">
+              <td colspan="3" class="py-2 px-3.5 text-right">수출국 소계 (총 물품대금)</td>
+              <td id="subtotalExportJpy" class="py-2 px-3 text-right text-indigo-900">¥0</td>
+              <td class="py-2 px-3 text-[11px] font-medium text-indigo-700"></td>
+            </tr>
+
+            <!-- 섹션 간 여백 -->
+            <tr class="section-spacer" aria-hidden="true"><td colspan="5"></td></tr>
+
+            <!-- 국제물류 섹션 헤더 -->
+            <tr class="bg-amber-50/90 border-t-2 border-amber-200">
+              <td colspan="5" class="py-2 px-3.5 font-extrabold text-amber-950 text-xs">
+                <div class="flex items-center justify-between">
+                  <span>2. 국제물류 비용</span>
+                  <span class="text-[11px] font-medium text-amber-800">물류/포워드 · 통관수수료 · 관세 · 소비세</span>
+                </div>
+              </td>
+            </tr>
+            <!-- 국제물류 -->
+            <tr class="hover:bg-amber-50/30">
+              <td class="py-2 px-3 font-bold text-amber-800 bg-amber-50/50" rowspan="4">국제물류</td>
+              <td class="py-2 px-3 font-semibold text-slate-800">물류/포워드</td>
+              <td class="py-2 px-3">
+                <select id="logisticsForwardCurrency" class="tbl-select w-full">
+                  <option value="JPY">JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD" selected>USD</option>
+                </select>
+              </td>
+              <td class="py-2 px-3"><input id="logisticsForward" type="number" step="0.01" class="tbl-input" /></td>
+              <td class="py-2 px-3 text-slate-500">국제운임·보험·포워딩 통합</td>
+            </tr>
+            <tr class="hover:bg-slate-50/80">
+              <td class="py-2 px-3 font-semibold text-slate-800">통관수수료</td>
+              <td class="py-2 px-3">
+                <select id="customsFeeCurrency" class="tbl-select w-full">
+                  <option value="JPY" selected>JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td class="py-2 px-3"><input id="customsFee" type="number" step="0.01" class="tbl-input" /></td>
+              <td class="py-2 px-3 text-slate-500">수입 통관 대행비</td>
+            </tr>
+            <tr class="hover:bg-amber-50/30">
+              <td class="py-2 px-3 font-semibold text-slate-800">관세</td>
+              <td class="py-2 px-3">
+                <div class="flex items-center gap-1">
+                  <select id="tariffMode" class="tbl-select flex-1">
+                    <option value="rate" selected>비율 (%)</option>
+                    <option value="amount">금액</option>
+                  </select>
+                  <select id="tariffCurrency" class="tbl-select w-20">
+                    <option value="JPY" selected>JPY</option>
+                    <option value="KRW">KRW</option>
+                    <option value="USD">USD</option>
+                  </select>
+                </div>
+              </td>
+              <td class="py-2 px-3"><input id="tariffInput" type="number" step="0.01" class="tbl-input" /></td>
+              <td id="tariffNote" class="py-2 px-3 text-slate-500">물품대금 기준 관세</td>
+            </tr>
+            <tr class="hover:bg-amber-50/30">
+              <td class="py-2 px-3 font-semibold text-slate-800">소비세</td>
+              <td class="py-2 px-3">
+                <div class="flex items-center gap-1">
+                  <select id="consumptionTaxMode" class="tbl-select flex-1">
+                    <option value="rate" selected>비율 (%)</option>
+                    <option value="amount">금액</option>
+                  </select>
+                  <select id="consumptionTaxCurrency" class="tbl-select w-20">
+                    <option value="JPY" selected>JPY</option>
+                    <option value="KRW">KRW</option>
+                    <option value="USD">USD</option>
+                  </select>
+                </div>
+              </td>
+              <td class="py-2 px-3"><input id="consumptionTaxInput" type="number" step="0.01" class="tbl-input" /></td>
+              <td id="consumptionTaxNote" class="py-2 px-3 text-slate-500">표준 소비세 10%</td>
+            </tr>
+            <!-- 국제물류 소계 -->
+            <tr class="bg-amber-50/70 border-b-2 border-amber-200 font-bold text-amber-950">
+              <td colspan="3" class="py-2 px-3.5 text-right">국제물류 소계</td>
+              <td id="subtotalIntlJpy" class="py-2 px-3 text-right text-amber-950">¥0</td>
+              <td class="py-2 px-3 text-[11px] font-medium text-amber-800"></td>
+            </tr>
+
+            <!-- 섹션 간 여백 -->
+            <tr class="section-spacer" aria-hidden="true"><td colspan="5"></td></tr>
+
+            <!-- 수입국 섹션 헤더 -->
+            <tr class="bg-emerald-50/90 border-t-2 border-emerald-200">
+              <td colspan="5" class="py-2 px-3.5 font-extrabold text-emerald-950 text-xs">
+                <div class="flex items-center justify-between">
+                  <span>3. 수입국 비용</span>
+                  <span class="text-[11px] font-medium text-emerald-800">창고 · 국내운송 · 자재 · 송금 · 기타 1·2</span>
+                </div>
+              </td>
+            </tr>
+            <!-- 수입국 -->
+            <tr class="hover:bg-emerald-50/30">
+              <td class="py-2 px-3 font-bold text-emerald-700 bg-emerald-50/40" rowspan="6">수입국</td>
+              <td class="py-2 px-3 font-semibold text-slate-800">창고비용</td>
+              <td class="py-2 px-3">
+                <select id="warehouseCurrency" class="tbl-select w-full">
+                  <option value="JPY" selected>JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td class="py-2 px-3"><input id="warehouse" type="number" step="0.01" class="tbl-input" /></td>
+              <td class="py-2 px-3 text-slate-500">일본 내 보관·입출고비</td>
+            </tr>
+            <tr class="hover:bg-slate-50/80">
+              <td class="py-2 px-3 font-semibold text-slate-800">국내운송비</td>
+              <td class="py-2 px-3">
+                <select id="domesticFreightCurrency" class="tbl-select w-full">
+                  <option value="JPY" selected>JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td class="py-2 px-3"><input id="domesticFreight" type="number" step="0.01" class="tbl-input" /></td>
+              <td class="py-2 px-3 text-slate-500">일본 내 배송·로컬 운송비</td>
+            </tr>
+            <tr class="hover:bg-slate-50/80">
+              <td class="py-2 px-3 font-semibold text-slate-800">자재비용</td>
+              <td class="py-2 px-3">
+                <select id="materialCurrency" class="tbl-select w-full">
+                  <option value="JPY" selected>JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td class="py-2 px-3"><input id="material" type="number" step="0.01" class="tbl-input" /></td>
+              <td class="py-2 px-3 text-slate-500">라벨링·포장·부자재비</td>
+            </tr>
+            <tr class="hover:bg-slate-50/80">
+              <td class="py-2 px-3 font-semibold text-slate-800">송금수수료</td>
+              <td class="py-2 px-3">
+                <select id="remittanceCurrency" class="tbl-select w-full">
+                  <option value="JPY" selected>JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td class="py-2 px-3"><input id="remittance" type="number" step="0.01" class="tbl-input" /></td>
+              <td class="py-2 px-3 text-slate-500">해외 송금·환전 수수료</td>
+            </tr>
+            <tr class="hover:bg-emerald-50/30">
+              <td class="py-2 px-3 font-semibold text-slate-800">기타비용 1</td>
+              <td class="py-2 px-3">
+                <select id="otherImportCurrency" class="tbl-select w-full">
+                  <option value="JPY" selected>JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td class="py-2 px-3"><input id="otherImport" type="number" step="0.01" class="tbl-input" /></td>
+              <td class="py-2 px-3"><input id="otherImportNote" type="text" placeholder="기타비용 1 메모" class="tbl-note" /></td>
+            </tr>
+            <tr class="hover:bg-emerald-50/30">
+              <td class="py-2 px-3 font-semibold text-slate-800">기타비용 2</td>
+              <td class="py-2 px-3">
+                <select id="otherImport2Currency" class="tbl-select w-full">
+                  <option value="JPY" selected>JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td class="py-2 px-3"><input id="otherImport2" type="number" step="0.01" class="tbl-input" /></td>
+              <td class="py-2 px-3"><input id="otherImport2Note" type="text" placeholder="기타비용 2 메모" class="tbl-note" /></td>
+            </tr>
+            <!-- 수입국 소계 -->
+            <tr class="bg-emerald-50/70 border-b-2 border-emerald-200 font-bold text-emerald-950">
+              <td colspan="3" class="py-2 px-3.5 text-right">수입국 소계</td>
+              <td id="subtotalImportJpy" class="py-2 px-3 text-right text-emerald-950">¥0</td>
+              <td class="py-2 px-3 text-[11px] font-medium text-emerald-800"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 표 2 & 차트 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- 표 2: 원가 및 판매 요약 표 -->
+      <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">표 2. 원가 및 판매 요약 표</h2>
+            <p class="text-[11px] text-slate-500">목표 마진율(%) 기준 예상 판매가, 원가율, 판매이익금을 계산합니다.</p>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+            <span>목표 마진율 (%)</span>
+            <input id="targetMarginRate" type="number" step="0.1" class="w-20 tbl-input" />
+          </label>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs tabular-nums">
+            <thead>
+              <tr class="bg-slate-800 text-slate-100 text-[11px]">
+                <th class="py-2 px-4">항목</th>
+                <th class="py-2 px-4 text-right">JPY</th>
+                <th class="py-2 px-4 text-right">USD</th>
+                <th class="py-2 px-4 text-right">KRW</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr>
+                <td class="py-2 px-4 font-medium text-slate-700">총 물품대금 (수출국 원가+운송)</td>
+                <td id="sumGoodsJpy" class="py-2 px-4 text-right font-semibold">¥0</td>
+                <td id="sumGoodsUsd" class="py-2 px-4 text-right text-slate-500">$0</td>
+                <td id="sumGoodsKrw" class="py-2 px-4 text-right text-slate-500">₩0</td>
+              </tr>
+              <tr>
+                <td class="py-2 px-4 font-medium text-slate-700">총 국제물류비용</td>
+                <td id="sumIntlJpy" class="py-2 px-4 text-right font-semibold">¥0</td>
+                <td id="sumIntlUsd" class="py-2 px-4 text-right text-slate-500">$0</td>
+                <td id="sumIntlKrw" class="py-2 px-4 text-right text-slate-500">₩0</td>
+              </tr>
+              <tr>
+                <td class="py-2 px-4 font-medium text-slate-700">총 수입국 비용</td>
+                <td id="sumImportJpy" class="py-2 px-4 text-right font-semibold">¥0</td>
+                <td id="sumImportUsd" class="py-2 px-4 text-right text-slate-500">$0</td>
+                <td id="sumImportKrw" class="py-2 px-4 text-right text-slate-500">₩0</td>
+              </tr>
+              <tr class="bg-indigo-50/60">
+                <td class="py-2.5 px-4 font-bold text-indigo-900">총 수입원가</td>
+                <td id="sumTotalCostJpy" class="py-2.5 px-4 text-right font-extrabold text-indigo-900">¥0</td>
+                <td id="sumTotalCostUsd" class="py-2.5 px-4 text-right font-semibold text-indigo-700">$0</td>
+                <td id="sumTotalCostKrw" class="py-2.5 px-4 text-right font-semibold text-indigo-700">₩0</td>
+              </tr>
+              <tr>
+                <td class="py-2 px-4 font-medium text-slate-700">개당 수입원가</td>
+                <td id="sumUnitCostJpy" class="py-2 px-4 text-right font-semibold">¥0</td>
+                <td id="sumUnitCostUsd" class="py-2 px-4 text-right text-slate-500">$0</td>
+                <td id="sumUnitCostKrw" class="py-2 px-4 text-right text-slate-500">₩0</td>
+              </tr>
+              <tr>
+                <td class="py-2 px-4 font-medium text-slate-700">예상 판매가</td>
+                <td id="sumSellPriceJpy" class="py-2 px-4 text-right font-bold text-slate-900">¥0</td>
+                <td id="sumSellPriceUsd" class="py-2 px-4 text-right text-slate-500">$0</td>
+                <td id="sumSellPriceKrw" class="py-2 px-4 text-right text-slate-500">₩0</td>
+              </tr>
+              <tr>
+                <td class="py-2 px-4 font-medium text-slate-700">원가율 (%)</td>
+                <td id="sumCostRatio" class="py-2 px-4 text-right font-bold text-amber-600" colspan="3">0.0%</td>
+              </tr>
+              <tr class="bg-emerald-50/60">
+                <td class="py-2.5 px-4 font-bold text-emerald-900">판매이익금</td>
+                <td id="sumProfitJpy" class="py-2.5 px-4 text-right font-extrabold text-emerald-700">¥0</td>
+                <td id="sumProfitUsd" class="py-2.5 px-4 text-right font-semibold text-emerald-700">$0</td>
+                <td id="sumProfitKrw" class="py-2.5 px-4 text-right font-semibold text-emerald-700">₩0</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 원가 구성 도넛 차트 -->
+      <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">원가 구성 비율</h2>
+            <p class="text-[11px] text-slate-500">물품대금 · 국제물류 · 수입국</p>
+          </div>
+          <span class="text-[11px] text-slate-400">Chart.js</span>
+        </div>
+        <div class="relative h-60 mt-3">
+          <canvas id="costChart"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <!-- KPI 요약 스트립 (표 2 아래) -->
+    <div class="space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-bold text-slate-700">핵심 요약 (일괄 통화 적용)</span>
+        <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+          <span>통화 선택</span>
+          <select id="kpiCurrencySelect" class="tbl-select">
+            <option value="JPY" selected>JPY (¥)</option>
+            <option value="USD">USD ($)</option>
+            <option value="KRW">KRW (₩)</option>
+          </select>
+        </label>
+      </div>
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs">
+          <div id="kpiTotalCostLabel" class="text-[11px] font-medium text-slate-500">총 수입원가 (JPY)</div>
+          <div id="kpiTotalCost" class="text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">¥0</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs">
+          <div id="kpiUnitCostLabel" class="text-[11px] font-medium text-slate-500">개당 수입원가 (JPY)</div>
+          <div id="kpiUnitCost" class="text-lg font-extrabold text-indigo-700 tabular-nums mt-0.5">¥0</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs">
+          <div id="kpiSellPriceLabel" class="text-[11px] font-medium text-slate-500">예상 판매가 (JPY)</div>
+          <div id="kpiSellPrice" class="text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">¥0</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs">
+          <div class="text-[11px] font-medium text-slate-500">원가율 (%)</div>
+          <div id="kpiCostRatio" class="text-lg font-extrabold text-amber-600 tabular-nums mt-0.5">0.0%</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs col-span-2 lg:col-span-1">
+          <div id="kpiProfitLabel" class="text-[11px] font-medium text-slate-500">판매이익금 (JPY)</div>
+          <div id="kpiProfit" class="text-lg font-extrabold text-emerald-600 tabular-nums mt-0.5">¥0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 표 3: 이익 분배 표 -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">표 3. 이익 분배 표</h2>
+          <p class="text-[11px] text-slate-500">판매이익금 기준 제조사·수출자·수입자 배분 비율(%)과 개별/일괄 통화(JPY/KRW/USD)를 설정합니다.</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <span id="splitSumBadge" class="px-2.5 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-800">합계 100%</span>
+          <label class="inline-flex items-center gap-1.5 text-slate-600">
+            <span>일괄 통화</span>
+            <select id="bulkSplitCurrency" class="tbl-select">
+              <option value="">선택</option>
+              <option value="JPY">JPY</option>
+              <option value="KRW">KRW</option>
+              <option value="USD">USD</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs tabular-nums">
+          <thead>
+            <tr class="bg-slate-800 text-slate-100 text-[11px]">
+              <th class="py-2.5 px-4">구분</th>
+              <th class="py-2.5 px-4 w-32 text-right">비율 (%)</th>
+              <th class="py-2.5 px-4 w-32">통화</th>
+              <th class="py-2.5 px-4 text-right">배분 금액</th>
+              <th class="py-2.5 px-4 text-right">JPY</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            <tr>
+              <td class="py-2.5 px-4 font-semibold text-slate-800">제조사</td>
+              <td class="py-2 px-4"><input id="splitMakerPct" type="number" step="0.1" class="tbl-input" /></td>
+              <td class="py-2 px-4">
+                <select id="splitMakerCurrency" class="tbl-select w-full">
+                  <option value="JPY" selected>JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td id="splitMakerAmount" class="py-2.5 px-4 text-right font-bold text-slate-900">¥0</td>
+              <td id="splitMakerJpy" class="py-2.5 px-4 text-right text-slate-500">¥0</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-4 font-semibold text-slate-800">수출자</td>
+              <td class="py-2 px-4"><input id="splitExporterPct" type="number" step="0.1" class="tbl-input" /></td>
+              <td class="py-2 px-4">
+                <select id="splitExporterCurrency" class="tbl-select w-full">
+                  <option value="JPY" selected>JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td id="splitExporterAmount" class="py-2.5 px-4 text-right font-bold text-slate-900">¥0</td>
+              <td id="splitExporterJpy" class="py-2.5 px-4 text-right text-slate-500">¥0</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-4 font-semibold text-slate-800">수입자</td>
+              <td class="py-2 px-4"><input id="splitImporterPct" type="number" step="0.1" class="tbl-input" /></td>
+              <td class="py-2 px-4">
+                <select id="splitImporterCurrency" class="tbl-select w-full">
+                  <option value="JPY" selected>JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td id="splitImporterAmount" class="py-2.5 px-4 text-right font-bold text-slate-900">¥0</td>
+              <td id="splitImporterJpy" class="py-2.5 px-4 text-right text-slate-500">¥0</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 표 4: 지불 시뮬레이션 표 (선금 / 중도금 / 잔금) -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">표 4. 지불 시뮬레이션 표 (선금 / 중도금 / 잔금)</h2>
+          <p class="text-[11px] text-slate-500">기준 금액과 통화(JPY/KRW/USD)를 선택해 단계별 지불 일정을 시뮬레이션합니다.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span id="paySumBadge" class="px-2.5 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-800">합계 100%</span>
+          <label class="inline-flex items-center gap-1.5 text-slate-600">
+            <span>기준</span>
+            <select id="payBaseSelect" class="tbl-select">
+              <option value="goods" selected>총 물품대금</option>
+              <option value="totalCost">총 수입원가</option>
+            </select>
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-slate-600">
+            <span>일괄 통화</span>
+            <select id="bulkPayCurrency" class="tbl-select">
+              <option value="">선택</option>
+              <option value="JPY">JPY</option>
+              <option value="KRW">KRW</option>
+              <option value="USD">USD</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs tabular-nums">
+          <thead>
+            <tr class="bg-slate-800 text-slate-100 text-[11px]">
+              <th class="py-2.5 px-4">구분</th>
+              <th class="py-2.5 px-4 w-32 text-right">비율 (%)</th>
+              <th class="py-2.5 px-4 w-32">통화</th>
+              <th class="py-2.5 px-4 text-right">지불 금액</th>
+              <th class="py-2.5 px-4 text-right">JPY</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            <tr>
+              <td class="py-2.5 px-4 font-semibold text-slate-800">선금</td>
+              <td class="py-2 px-4"><input id="payDepositPct" type="number" step="0.1" class="tbl-input" /></td>
+              <td class="py-2 px-4">
+                <select id="payDepositCurrency" class="tbl-select w-full">
+                  <option value="JPY" selected>JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td id="payDepositAmount" class="py-2.5 px-4 text-right font-bold text-slate-900">¥0</td>
+              <td id="payDepositJpy" class="py-2.5 px-4 text-right text-slate-500">¥0</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-4 font-semibold text-slate-800">중도금</td>
+              <td class="py-2 px-4"><input id="payInterimPct" type="number" step="0.1" class="tbl-input" /></td>
+              <td class="py-2 px-4">
+                <select id="payInterimCurrency" class="tbl-select w-full">
+                  <option value="JPY" selected>JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td id="payInterimAmount" class="py-2.5 px-4 text-right font-bold text-slate-900">¥0</td>
+              <td id="payInterimJpy" class="py-2.5 px-4 text-right text-slate-500">¥0</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-4 font-semibold text-slate-800">잔금</td>
+              <td class="py-2 px-4"><input id="payBalancePct" type="number" step="0.1" class="tbl-input" /></td>
+              <td class="py-2 px-4">
+                <select id="payBalanceCurrency" class="tbl-select w-full">
+                  <option value="JPY" selected>JPY</option>
+                  <option value="KRW">KRW</option>
+                  <option value="USD">USD</option>
+                </select>
+              </td>
+              <td id="payBalanceAmount" class="py-2.5 px-4 text-right font-bold text-slate-900">¥0</td>
+              <td id="payBalanceJpy" class="py-2.5 px-4 text-right text-slate-500">¥0</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 표 5: 저장된 제품 비교 표 -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">표 5. 저장된 제품 비교 표</h2>
+          <p class="text-[11px] text-slate-500">행을 클릭하면 해당 제품으로 즉시 전환하여 수정할 수 있습니다.</p>
+        </div>
+        <span id="productCountBadge" class="text-xs font-semibold text-slate-600">0개 제품</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs tabular-nums">
+          <thead>
+            <tr class="bg-slate-800 text-slate-100 text-[11px]">
+              <th class="py-2.5 px-4">제품명</th>
+              <th class="py-2.5 px-4">거래조건</th>
+              <th class="py-2.5 px-4 text-right">실제수량</th>
+              <th class="py-2.5 px-4 text-right">개당 수입원가</th>
+              <th class="py-2.5 px-4 text-right">원가율</th>
+              <th class="py-2.5 px-4 text-right">판매이익금</th>
+            </tr>
+          </thead>
+          <tbody id="productComparisonBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 모달: 새 제품 추가 -->
+  <div id="modalAddProduct" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6">
+      <h3 class="text-base font-bold text-slate-900 mb-1">새 제품 추가</h3>
+      <p class="text-xs text-slate-500 mb-4">빈 제품으로 시작하거나 현재 제품 수치를 복제할 수 있습니다.</p>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">제품명</label>
+      <input id="newProductNameInput" type="text" placeholder="예: 일본 수입 세라믹 텀블러" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      <label class="inline-flex items-center gap-2 text-xs text-slate-700 mb-5 cursor-pointer">
+        <input id="duplicateCurrentCheckbox" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+        <span>현재 선택된 제품의 입력값 복제</span>
+      </label>
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelAdd" type="button" class="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">취소</button>
+        <button id="btnConfirmAdd" type="button" class="px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer">추가하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달: 제품 삭제 확인 -->
+  <div id="modalDeleteProduct" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm p-6">
+      <h3 class="text-base font-bold text-slate-900 mb-2">제품 삭제</h3>
+      <p id="deleteConfirmText" class="text-xs text-slate-600 mb-5">선택한 제품을 삭제하시겠습니까?</p>
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelDelete" type="button" class="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">취소</button>
+        <button id="btnConfirmDelete" type="button" class="px-4 py-2 text-xs font-semibold rounded-lg bg-rose-600 hover:bg-rose-500 text-white cursor-pointer">삭제하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달: Firebase 실시간 동기화 설정 -->
+  <div id="modalFirebaseConfig" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg p-6">
+      <h3 class="text-base font-bold text-slate-900 mb-1">실시간 클라우드 동기화 설정 (선택)</h3>
+      <p class="text-xs text-slate-600 leading-relaxed mb-3">
+        같은 브라우저 탭끼리는 설정 없이 즉시 동기화되며, 다른 기기/사람과 실시간으로 함께 보려면 Firebase Web Config(JSON)를 입력하세요.
+      </p>
+      <textarea id="firebaseConfigTextarea" rows="6" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}' class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-2 mt-4">
+        <button id="btnClearFirebaseConfig" type="button" class="px-3 py-2 text-xs font-semibold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer">초기화</button>
+        <div class="flex gap-2">
+          <button id="btnCancelFirebaseConfig" type="button" class="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">취소</button>
+          <button id="btnSaveFirebaseConfig" type="button" class="px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer">저장 및 연결</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const STORAGE_KEY = 'japan_import_cost_products_table_v1';
+    const FIREBASE_CFG_KEY = 'japan_import_firebase_config_v1';
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+    const INCOTERMS_NOTES = {
+      EXW: '공장 인도 기준 · 수출국 내륙운송부터 수입자 부담',
+      FOB: '수출항 본선 적재까지 수출자 부담',
+      CIF: '목적항 운임·보험료 포함 인도',
+      CFR: '목적항 운임 포함 인도',
+      DAP: '도착지 지정장소 인도 (관세·소비세 별도)',
+      DDP: '관세·소비세 포함 수입국 지정장소 인도'
+    };
+
+    let products = [];
+    let currentProductId = null;
+    let costChart = null;
+    let saveTimer = null;
+    let isApplyingRemote = false;
+    let hasPendingSave = false;
+    let fxRates = {
+      usdToJpy: 155.0,
+      krwToJpy: 0.112,
+      updatedAt: null
+    };
+
+    let currentRoomId = (() => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const room = (params.get('room') || 'jp-default-room').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+        return room || 'jp-default-room';
+      } catch {
+        return 'jp-default-room';
+      }
+    })();
+
+    let broadcastChannel = null;
+    let peerCount = 1;
+    const clientId = 'client_' + Math.random().toString(36).slice(2, 10);
+
+    let db = null;
+    let auth = null;
+    let unsubscribeProducts = null;
+    let cloudReady = false;
+    let firebaseConnectTimer = null;
+
+    const el = (id) => document.getElementById(id);
+    const num = (id) => {
+      const v = parseFloat(el(id)?.value);
+      return Number.isFinite(v) ? v : 0;
+    };
+
+    function showToast(message, type = 'info') {
+      const container = el('toastContainer');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const colorClass =
+        type === 'success' ? 'bg-emerald-700 text-white' :
+        type === 'error' ? 'bg-rose-700 text-white' :
+        'bg-slate-800 text-white';
+      toast.className = `px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold ${colorClass} transition-opacity duration-300`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 2400);
+    }
+
+    function formatCurrency(amount, currency = 'JPY') {
+      const val = Number.isFinite(amount) ? amount : 0;
+      if (currency === 'USD') {
+        return '$' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+      if (currency === 'KRW') {
+        return '₩' + Math.round(val).toLocaleString('ko-KR');
+      }
+      return '¥' + Math.round(val).toLocaleString('ja-JP');
+    }
+
+    function toJpy(amount, currency) {
+      const v = Number(amount) || 0;
+      if (currency === 'USD') return v * (Number(fxRates.usdToJpy) || 155);
+      if (currency === 'KRW') return v * (Number(fxRates.krwToJpy) || 0.112);
+      return v;
+    }
+
+    function fromJpy(jpyAmount, currency) {
+      const v = Number(jpyAmount) || 0;
+      if (currency === 'USD') {
+        const rate = Number(fxRates.usdToJpy) || 155;
+        return rate > 0 ? v / rate : 0;
+      }
+      if (currency === 'KRW') {
+        const rate = Number(fxRates.krwToJpy) || 0.112;
+        return rate > 0 ? v / rate : 0;
+      }
+      return v;
+    }
+
+    function createDefaultProductData(name = '새 제품') {
+      return {
+        name,
+        incoterms: 'FOB',
+        unitCostCurrency: 'USD',
+        unitCost: '',
+        moq: '',
+        qty: '',
+        exportFreightCurrency: 'KRW',
+        exportFreight: '',
+        exportOtherCurrency: 'KRW',
+        exportOther: '',
+        exportOtherNote: '',
+        exportOther2Currency: 'KRW',
+        exportOther2: '',
+        exportOther2Note: '',
+        exportOther3Currency: 'KRW',
+        exportOther3: '',
+        exportOther3Note: '',
+        logisticsForwardCurrency: 'USD',
+        logisticsForward: '',
+        customsFeeCurrency: 'JPY',
+        customsFee: '',
+        tariffMode: 'rate',
+        tariffCurrency: 'JPY',
+        tariffInput: '',
+        consumptionTaxMode: 'rate',
+        consumptionTaxCurrency: 'JPY',
+        consumptionTaxInput: '',
+        warehouseCurrency: 'JPY',
+        warehouse: '',
+        domesticFreightCurrency: 'JPY',
+        domesticFreight: '',
+        materialCurrency: 'JPY',
+        material: '',
+        remittanceCurrency: 'JPY',
+        remittance: '',
+        otherImportCurrency: 'JPY',
+        otherImport: '',
+        otherImportNote: '',
+        otherImport2Currency: 'JPY',
+        otherImport2: '',
+        otherImport2Note: '',
+        targetMarginRate: '',
+        splitMakerPct: '',
+        splitMakerCurrency: 'JPY',
+        splitExporterPct: '',
+        splitExporterCurrency: 'USD',
+        splitImporterPct: '',
+        splitImporterCurrency: 'JPY',
+        payBase: 'goods',
+        payDepositPct: '',
+        payDepositCurrency: 'USD',
+        payInterimPct: '',
+        payInterimCurrency: 'USD',
+        payBalancePct: '',
+        payBalanceCurrency: 'JPY',
+        updatedAt: Date.now()
+      };
+    }
+
+    function readFormData() {
+      const current = products.find(p => p.id === currentProductId) || {};
+      return {
+        name: (el('productNameInput')?.value || current.name || '이름 없는 제품').trim(),
+        incoterms: el('incotermsSelect')?.value || 'FOB',
+        unitCostCurrency: el('unitCostCurrency')?.value || 'USD',
+        unitCost: num('unitCost'),
+        moq: num('moq'),
+        qty: num('qty'),
+        exportFreightCurrency: el('exportFreightCurrency')?.value || 'KRW',
+        exportFreight: num('exportFreight'),
+        exportOtherCurrency: el('exportOtherCurrency')?.value || 'KRW',
+        exportOther: num('exportOther'),
+        exportOtherNote: el('exportOtherNote')?.value || '',
+        exportOther2Currency: el('exportOther2Currency')?.value || 'KRW',
+        exportOther2: num('exportOther2'),
+        exportOther2Note: el('exportOther2Note')?.value || '',
+        exportOther3Currency: el('exportOther3Currency')?.value || 'KRW',
+        exportOther3: num('exportOther3'),
+        exportOther3Note: el('exportOther3Note')?.value || '',
+        logisticsForwardCurrency: el('logisticsForwardCurrency')?.value || 'USD',
+        logisticsForward: num('logisticsForward'),
+        customsFeeCurrency: el('customsFeeCurrency')?.value || 'JPY',
+        customsFee: num('customsFee'),
+        tariffMode: el('tariffMode')?.value || 'rate',
+        tariffCurrency: el('tariffCurrency')?.value || 'JPY',
+        tariffInput: num('tariffInput'),
+        consumptionTaxMode: el('consumptionTaxMode')?.value || 'rate',
+        consumptionTaxCurrency: el('consumptionTaxCurrency')?.value || 'JPY',
+        consumptionTaxInput: num('consumptionTaxInput'),
+        warehouseCurrency: el('warehouseCurrency')?.value || 'JPY',
+        warehouse: num('warehouse'),
+        domesticFreightCurrency: el('domesticFreightCurrency')?.value || 'JPY',
+        domesticFreight: num('domesticFreight'),
+        materialCurrency: el('materialCurrency')?.value || 'JPY',
+        material: num('material'),
+        remittanceCurrency: el('remittanceCurrency')?.value || 'JPY',
+        remittance: num('remittance'),
+        otherImportCurrency: el('otherImportCurrency')?.value || 'JPY',
+        otherImport: num('otherImport'),
+        otherImportNote: el('otherImportNote')?.value || '',
+        otherImport2Currency: el('otherImport2Currency')?.value || 'JPY',
+        otherImport2: num('otherImport2'),
+        otherImport2Note: el('otherImport2Note')?.value || '',
+        targetMarginRate: num('targetMarginRate'),
+        splitMakerPct: num('splitMakerPct'),
+        splitMakerCurrency: el('splitMakerCurrency')?.value || 'JPY',
+        splitExporterPct: num('splitExporterPct'),
+        splitExporterCurrency: el('splitExporterCurrency')?.value || 'USD',
+        splitImporterPct: num('splitImporterPct'),
+        splitImporterCurrency: el('splitImporterCurrency')?.value || 'JPY',
+        payBase: el('payBaseSelect')?.value || 'goods',
+        payDepositPct: num('payDepositPct'),
+        payDepositCurrency: el('payDepositCurrency')?.value || 'USD',
+        payInterimPct: num('payInterimPct'),
+        payInterimCurrency: el('payInterimCurrency')?.value || 'USD',
+        payBalancePct: num('payBalancePct'),
+        payBalanceCurrency: el('payBalanceCurrency')?.value || 'JPY',
+        updatedAt: Date.now()
+      };
+    }
+
+    function loadLocalProducts() {
+      try {
+        const raw = localStorage.getItem(`${STORAGE_KEY}_${currentRoomId}`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch {}
+      return [{ id: 'prod_' + Date.now(), ...createDefaultProductData('새 제품') }];
+    }
+
+    function applyProductToForm(product) {
+      if (!product) return;
+      isApplyingRemote = true;
+      const d = { ...createDefaultProductData(product.name), ...product };
+      const fields = [
+        'incoterms', 'unitCostCurrency', 'unitCost', 'moq', 'qty',
+        'exportFreightCurrency', 'exportFreight',
+        'exportOtherCurrency', 'exportOther', 'exportOtherNote',
+        'exportOther2Currency', 'exportOther2', 'exportOther2Note',
+        'exportOther3Currency', 'exportOther3', 'exportOther3Note',
+        'logisticsForwardCurrency', 'logisticsForward',
+        'customsFeeCurrency', 'customsFee',
+        'tariffMode', 'tariffCurrency', 'tariffInput',
+        'consumptionTaxMode', 'consumptionTaxCurrency', 'consumptionTaxInput',
+        'warehouseCurrency', 'warehouse',
+        'domesticFreightCurrency', 'domesticFreight',
+        'materialCurrency', 'material',
+        'remittanceCurrency', 'remittance',
+        'otherImportCurrency', 'otherImport', 'otherImportNote',
+        'otherImport2Currency', 'otherImport2', 'otherImport2Note',
+        'targetMarginRate',
+        'splitMakerPct', 'splitMakerCurrency',
+        'splitExporterPct', 'splitExporterCurrency',
+        'splitImporterPct', 'splitImporterCurrency',
+        'payDepositPct', 'payDepositCurrency',
+        'payInterimPct', 'payInterimCurrency',
+        'payBalancePct', 'payBalanceCurrency'
+      ];
+      fields.forEach((id) => {
+        const node = el(id);
+        if (node && d[id] !== undefined) node.value = d[id];
+      });
+      if (el('productNameInput')) el('productNameInput').value = d.name || '';
+      if (el('payBaseSelect')) el('payBaseSelect').value = d.payBase || 'goods';
+      isApplyingRemote = false;
+      calculateAll();
+    }
+
+    function computeProductMetrics(data) {
+      const qty = Math.max(0, Number(data.qty) || 0);
+      const unitCostJpy = toJpy(data.unitCost, data.unitCostCurrency);
+      const goodsOnlyJpy = unitCostJpy * qty;
+      const exportFreightJpy = toJpy(data.exportFreight, data.exportFreightCurrency);
+      const exportOtherJpy = toJpy(data.exportOther, data.exportOtherCurrency);
+      const exportOther2Jpy = toJpy(data.exportOther2, data.exportOther2Currency);
+      const exportOther3Jpy = toJpy(data.exportOther3, data.exportOther3Currency);
+      const goodsTotalJpy = goodsOnlyJpy + exportFreightJpy + exportOtherJpy + exportOther2Jpy + exportOther3Jpy;
+
+      const logisticsForwardJpy = toJpy(data.logisticsForward, data.logisticsForwardCurrency);
+      const customsFeeJpy = toJpy(data.customsFee, data.customsFeeCurrency);
+
+      const tariffJpy = data.tariffMode === 'rate'
+        ? goodsOnlyJpy * ((Number(data.tariffInput) || 0) / 100)
+        : toJpy(data.tariffInput, data.tariffCurrency || 'JPY');
+
+      const taxBaseJpy = goodsOnlyJpy + logisticsForwardJpy + tariffJpy;
+      const consumptionTaxJpy = data.consumptionTaxMode === 'rate'
+        ? taxBaseJpy * ((Number(data.consumptionTaxInput) || 0) / 100)
+        : toJpy(data.consumptionTaxInput, data.consumptionTaxCurrency || 'JPY');
+
+      const intlTotalJpy = logisticsForwardJpy + customsFeeJpy + tariffJpy + consumptionTaxJpy;
+
+      const warehouseJpy = toJpy(data.warehouse, data.warehouseCurrency);
+      const domesticFreightJpy = toJpy(data.domesticFreight, data.domesticFreightCurrency);
+      const materialJpy = toJpy(data.material, data.materialCurrency);
+      const remittanceJpy = toJpy(data.remittance, data.remittanceCurrency);
+      const otherImportJpy = toJpy(data.otherImport, data.otherImportCurrency);
+      const otherImport2Jpy = toJpy(data.otherImport2, data.otherImport2Currency);
+
+      const importTotalJpy = warehouseJpy + domesticFreightJpy + materialJpy + remittanceJpy + otherImportJpy + otherImport2Jpy;
+
+      const totalCostJpy = goodsTotalJpy + intlTotalJpy + importTotalJpy;
+      const unitCostTotalJpy = qty > 0 ? totalCostJpy / qty : 0;
+
+      const marginRate = Number(data.targetMarginRate) || 0;
+      const sellPriceJpy = marginRate < 99.9 ? totalCostJpy / (1 - marginRate / 100) : totalCostJpy;
+      const profitJpy = sellPriceJpy - totalCostJpy;
+      const costRatio = sellPriceJpy > 0 ? (totalCostJpy / sellPriceJpy) * 100 : 0;
+
+      return {
+        unitCostJpy,
+        goodsOnlyJpy,
+        exportFreightJpy,
+        exportOtherJpy,
+        exportOther2Jpy,
+        exportOther3Jpy,
+        goodsTotalJpy,
+        logisticsForwardJpy,
+        customsFeeJpy,
+        tariffJpy,
+        consumptionTaxJpy,
+        intlTotalJpy,
+        importTotalJpy,
+        totalCostJpy,
+        unitCostTotalJpy,
+        sellPriceJpy,
+        profitJpy,
+        costRatio
+      };
+    }
+
+    function calculateAll() {
+      const data = readFormData();
+      const m = computeProductMetrics(data);
+
+      el('incotermsNote').textContent = INCOTERMS_NOTES[data.incoterms] || '';
+
+      el('subtotalExportJpy').textContent = formatCurrency(m.goodsTotalJpy, 'JPY');
+      el('subtotalIntlJpy').textContent = formatCurrency(m.intlTotalJpy, 'JPY');
+      el('subtotalImportJpy').textContent = formatCurrency(m.importTotalJpy, 'JPY');
+
+      const kpiCurrency = el('kpiCurrencySelect')?.value || 'JPY';
+      el('kpiTotalCostLabel').textContent = `총 수입원가 (${kpiCurrency})`;
+      el('kpiUnitCostLabel').textContent = `개당 수입원가 (${kpiCurrency})`;
+      el('kpiSellPriceLabel').textContent = `예상 판매가 (${kpiCurrency})`;
+      el('kpiProfitLabel').textContent = `판매이익금 (${kpiCurrency})`;
+
+      el('kpiTotalCost').textContent = formatCurrency(fromJpy(m.totalCostJpy, kpiCurrency), kpiCurrency);
+      el('kpiUnitCost').textContent = formatCurrency(fromJpy(m.unitCostTotalJpy, kpiCurrency), kpiCurrency);
+      el('kpiSellPrice').textContent = formatCurrency(fromJpy(m.sellPriceJpy, kpiCurrency), kpiCurrency);
+      el('kpiCostRatio').textContent = m.costRatio.toFixed(1) + '%';
+      el('kpiProfit').textContent = formatCurrency(fromJpy(m.profitJpy, kpiCurrency), kpiCurrency);
+
+      const setTriple = (prefix, jpyVal) => {
+        el(prefix + 'Jpy').textContent = formatCurrency(jpyVal, 'JPY');
+        el(prefix + 'Usd').textContent = formatCurrency(fromJpy(jpyVal, 'USD'), 'USD');
+        el(prefix + 'Krw').textContent = formatCurrency(fromJpy(jpyVal, 'KRW'), 'KRW');
+      };
+
+      setTriple('sumGoods', m.goodsTotalJpy);
+      setTriple('sumIntl', m.intlTotalJpy);
+      setTriple('sumImport', m.importTotalJpy);
+      setTriple('sumTotalCost', m.totalCostJpy);
+      setTriple('sumUnitCost', m.unitCostTotalJpy);
+      setTriple('sumSellPrice', m.sellPriceJpy);
+      setTriple('sumProfit', m.profitJpy);
+      el('sumCostRatio').textContent = m.costRatio.toFixed(1) + '%';
+
+      // 이익 분배 계산
+      const splitSum = (Number(data.splitMakerPct) || 0) + (Number(data.splitExporterPct) || 0) + (Number(data.splitImporterPct) || 0);
+      const splitBadge = el('splitSumBadge');
+      splitBadge.textContent = `합계 ${splitSum.toFixed(1)}%`;
+      splitBadge.className = Math.abs(splitSum - 100) < 0.01
+        ? 'px-2.5 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-800'
+        : 'px-2.5 py-1 rounded-full font-semibold bg-rose-100 text-rose-800';
+
+      const applySplitRow = (prefix, pct, currency) => {
+        const jpy = m.profitJpy * ((Number(pct) || 0) / 100);
+        el(prefix + 'Amount').textContent = formatCurrency(fromJpy(jpy, currency), currency);
+        el(prefix + 'Jpy').textContent = formatCurrency(jpy, 'JPY');
+      };
+      applySplitRow('splitMaker', data.splitMakerPct, data.splitMakerCurrency);
+      applySplitRow('splitExporter', data.splitExporterPct, data.splitExporterCurrency);
+      applySplitRow('splitImporter', data.splitImporterPct, data.splitImporterCurrency);
+
+      // 지불 시뮬레이션 계산
+      const payBaseJpy = data.payBase === 'totalCost' ? m.totalCostJpy : m.goodsTotalJpy;
+      const paySum = (Number(data.payDepositPct) || 0) + (Number(data.payInterimPct) || 0) + (Number(data.payBalancePct) || 0);
+      const payBadge = el('paySumBadge');
+      payBadge.textContent = `합계 ${paySum.toFixed(1)}%`;
+      payBadge.className = Math.abs(paySum - 100) < 0.01
+        ? 'px-2.5 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-800'
+        : 'px-2.5 py-1 rounded-full font-semibold bg-rose-100 text-rose-800';
+
+      const applyPayRow = (prefix, pct, currency) => {
+        const jpy = payBaseJpy * ((Number(pct) || 0) / 100);
+        el(prefix + 'Amount').textContent = formatCurrency(fromJpy(jpy, currency), currency);
+        el(prefix + 'Jpy').textContent = formatCurrency(jpy, 'JPY');
+      };
+      applyPayRow('payDeposit', data.payDepositPct, data.payDepositCurrency);
+      applyPayRow('payInterim', data.payInterimPct, data.payInterimCurrency);
+      applyPayRow('payBalance', data.payBalancePct, data.payBalanceCurrency);
+
+      updateChart(m.goodsTotalJpy, m.intlTotalJpy, m.importTotalJpy);
+      renderProductComparison();
+    }
+
+    function initChart() {
+      const ctx = el('costChart')?.getContext('2d');
+      if (!ctx || typeof Chart === 'undefined') return;
+      costChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['총 물품대금', '총 국제물류비용', '총 수입국 비용'],
+          datasets: [{
+            data: [1, 1, 1],
+            backgroundColor: ['#4f46e5', '#d97706', '#059669'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function updateChart(goods, intl, imp) {
+      if (!costChart) return;
+      const sum = goods + intl + imp;
+      costChart.data.datasets[0].data = sum > 0 ? [goods, intl, imp] : [1, 1, 1];
+      costChart.update('none');
+    }
+
+    function saveLocalProducts() {
+      try {
+        localStorage.setItem(`${STORAGE_KEY}_${currentRoomId}`, JSON.stringify(products));
+      } catch {}
+    }
+
+    function renderProductSelect() {
+      const select = el('productSelect');
+      if (!select) return;
+      select.innerHTML = '';
+      products.forEach((p) => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `${p.name || '이름 없는 제품'} (${p.incoterms || 'FOB'})`;
+        if (p.id === currentProductId) opt.selected = true;
+        select.appendChild(opt);
+      });
+    }
+
+    function renderProductComparison() {
+      const tbody = el('productComparisonBody');
+      if (!tbody) return;
+      el('productCountBadge').textContent = `${products.length}개 제품`;
+      tbody.innerHTML = '';
+      products.forEach((p) => {
+        const m = computeProductMetrics(p);
+        const tr = document.createElement('tr');
+        tr.className = `cursor-pointer transition ${p.id === currentProductId ? 'bg-indigo-50/80 font-semibold' : 'hover:bg-slate-50'}`;
+        tr.innerHTML = `
+          <td class="py-2.5 px-4 text-slate-900">${p.name || '이름 없는 제품'}</td>
+          <td class="py-2.5 px-4 text-slate-600">${p.incoterms || 'FOB'}</td>
+          <td class="py-2.5 px-4 text-right text-slate-700">${(Number(p.qty) || 0).toLocaleString()}</td>
+          <td class="py-2.5 px-4 text-right text-indigo-700 font-semibold">${formatCurrency(m.unitCostTotalJpy, 'JPY')}</td>
+          <td class="py-2.5 px-4 text-right text-amber-700">${m.costRatio.toFixed(1)}%</td>
+          <td class="py-2.5 px-4 text-right text-emerald-700 font-semibold">${formatCurrency(m.profitJpy, 'JPY')}</td>
+        `;
+        tr.addEventListener('click', () => {
+          currentProductId = p.id;
+          renderProductSelect();
+          const target = products.find(item => item.id === currentProductId);
+          if (target) applyProductToForm(target);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    function broadcastSync(type, payload = {}) {
+      if (!broadcastChannel) return;
+      try {
+        broadcastChannel.postMessage({ type, senderId: clientId, roomId: currentRoomId, ...payload });
+      } catch {}
+    }
+
+    function initBroadcastChannel() {
+      try {
+        if (broadcastChannel) broadcastChannel.close();
+        if (typeof BroadcastChannel === 'undefined') return;
+        broadcastChannel = new BroadcastChannel(`jp_import_room_${currentRoomId}`);
+        broadcastChannel.onmessage = (event) => {
+          const msg = event.data;
+          if (!msg || msg.senderId === clientId) return;
+          if (msg.type === 'hello') {
+            peerCount += 1;
+            updatePeersBadge();
+            broadcastSync('state', { products, currentProductId });
+          } else if (msg.type === 'state' && Array.isArray(msg.products)) {
+            products = msg.products;
+            if (!products.some(p => p.id === currentProductId) && products[0]) {
+              currentProductId = products[0].id;
+            }
+            saveLocalProducts();
+            renderProductSelect();
+            const active = products.find(p => p.id === currentProductId);
+            if (active) applyProductToForm(active);
+            setSyncStatus('local', '동기화됨');
+          }
+        };
+        broadcastSync('hello');
+      } catch {}
+    }
+
+    function setSyncStatus(mode, text) {
+      const badge = el('syncStatusBadge');
+      const roomBadge = el('roomModeBadge');
+      if (badge) {
+        if (mode === 'cloud-ok') {
+          badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-[11px] font-medium text-emerald-200';
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${text}`;
+        } else if (mode === 'saving') {
+          badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-[11px] font-medium text-sky-200';
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span>${text}`;
+        } else {
+          badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/30 text-[11px] font-medium text-amber-200';
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>${text}`;
+        }
+      }
+      if (roomBadge) {
+        if (mode === 'cloud-ok') {
+          roomBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-medium';
+          roomBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>클라우드 실시간`;
+        } else {
+          roomBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 font-medium';
+          roomBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>탭 간 실시간`;
+        }
+      }
+      if (el('lastSyncTime')) el('lastSyncTime').textContent = `동기화: ${new Date().toLocaleTimeString('ko-KR')}`;
+    }
+
+    function updatePeersBadge() {
+      if (el('roomPeersBadge')) el('roomPeersBadge').textContent = `접속 ${peerCount}`;
+    }
+
+    async function syncProductToCloud(product) {
+      if (!cloudReady || !db || !product) return;
+      try {
+        setSyncStatus('saving', '저장 중...');
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', `jp_import_room_${currentRoomId}`, product.id);
+        await setDoc(ref, product, { merge: true });
+        setSyncStatus('cloud-ok', '클라우드 저장됨');
+      } catch {
+        setSyncStatus('local', '로컬 저장됨');
+      }
+    }
+
+    async function deleteProductFromCloud(productId) {
+      if (!cloudReady || !db || !productId) return;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', `jp_import_room_${currentRoomId}`, productId);
+        await deleteDoc(ref);
+      } catch {}
+    }
+
+    function scheduleSave(immediate = false) {
+      if (isApplyingRemote) return;
+      const idx = products.findIndex(p => p.id === currentProductId);
+      const updated = { id: currentProductId || ('prod_' + Date.now()), ...readFormData() };
+      currentProductId = updated.id;
+      if (idx >= 0) products[idx] = updated;
+      else products.push(updated);
+
+      saveLocalProducts();
+      renderProductComparison();
+      broadcastSync('state', { products, currentProductId });
+      hasPendingSave = true;
+
+      const doCloud = () => {
+        hasPendingSave = false;
+        if (cloudReady && db) {
+          syncProductToCloud(updated);
+        } else {
+          setSyncStatus('local', '자동저장됨');
+        }
+      };
+
+      clearTimeout(saveTimer);
+      if (immediate) {
+        doCloud();
+      } else {
+        setSyncStatus('saving', '자동저장 중...');
+        saveTimer = setTimeout(doCloud, 180);
+      }
+    }
+
+    function getCustomFirebaseConfig() {
+      try {
+        const raw = localStorage.getItem(FIREBASE_CFG_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && parsed.apiKey && parsed.projectId ? parsed : null;
+      } catch {
+        return null;
+      }
+    }
+
+    async function initFirebase() {
+      clearTimeout(firebaseConnectTimer);
+      if (unsubscribeProducts) {
+        unsubscribeProducts();
+        unsubscribeProducts = null;
+      }
+      cloudReady = false;
+
+      products = loadLocalProducts();
+      currentProductId = products[0]?.id || null;
+      renderProductSelect();
+      if (products[0]) applyProductToForm(products[0]);
+
+      const cfg = getCustomFirebaseConfig() || (typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null);
+      if (!cfg || !cfg.apiKey || !cfg.projectId) {
+        setSyncStatus('local', '로컬 동기화');
+        return;
+      }
+
+      setSyncStatus('saving', '연결 중...');
+      firebaseConnectTimer = setTimeout(() => {
+        if (!cloudReady) setSyncStatus('local', '로컬 동기화');
+      }, 4500);
+
+      try {
+        const app = initializeApp(cfg);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        cloudReady = true;
+        clearTimeout(firebaseConnectTimer);
+
+        const colRef = collection(db, 'artifacts', appId, 'public', 'data', `jp_import_room_${currentRoomId}`);
+        unsubscribeProducts = onSnapshot(colRef, (snapshot) => {
+          const remoteList = [];
+          snapshot.forEach((docSnap) => {
+            remoteList.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          if (remoteList.length > 0) {
+            remoteList.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+            products = remoteList;
+            if (!products.some(p => p.id === currentProductId)) {
+              currentProductId = products[0].id;
+            }
+            saveLocalProducts();
+            renderProductSelect();
+            const active = products.find(p => p.id === currentProductId);
+            if (active) applyProductToForm(active);
+          } else {
+            products.forEach(p => syncProductToCloud(p));
+          }
+          setSyncStatus('cloud-ok', '클라우드 연결됨');
+        }, () => {
+          clearTimeout(firebaseConnectTimer);
+          cloudReady = false;
+          setSyncStatus('local', '로컬 동기화');
+        });
+      } catch {
+        clearTimeout(firebaseConnectTimer);
+        cloudReady = false;
+        setSyncStatus('local', '로컬 동기화');
+      }
+    }
+
+    async function fetchExchangeRates() {
+      el('fxUpdatedAt').textContent = '환율 확인 중...';
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/JPY');
+        const json = await res.json();
+        if (json && json.result === 'success' && json.rates) {
+          const usdPerJpy = Number(json.rates.USD);
+          const krwPerJpy = Number(json.rates.KRW);
+          if (usdPerJpy > 0) fxRates.usdToJpy = 1 / usdPerJpy;
+          if (krwPerJpy > 0) fxRates.krwToJpy = 1 / krwPerJpy;
+          fxRates.updatedAt = new Date().toLocaleTimeString('ko-KR');
+          el('fxUsdToJpy').value = fxRates.usdToJpy.toFixed(2);
+          el('fxKrwToJpy').value = fxRates.krwToJpy.toFixed(4);
+          el('fxUpdatedAt').textContent = `자동 반영 (${fxRates.updatedAt})`;
+          calculateAll();
+          return;
+        }
+      } catch {}
+      el('fxUsdToJpy').value = fxRates.usdToJpy.toFixed(2);
+      el('fxKrwToJpy').value = fxRates.krwToJpy.toFixed(4);
+      el('fxUpdatedAt').textContent = '기본 환율 사용 (직접 수정 가능)';
+      calculateAll();
+    }
+
+    function downloadCSV() {
+      const data = readFormData();
+      const m = computeProductMetrics(data);
+      const rows = [
+        ['항목', '값'],
+        ['제품명', data.name],
+        ['거래조건', data.incoterms],
+        ['MOQ', data.moq],
+        ['실제수량', data.qty],
+        ['수출국 기타비용 1(JPY)', Math.round(m.exportOtherJpy)],
+        ['수출국 기타비용 1 메모', data.exportOtherNote || ''],
+        ['수출국 기타비용 2(JPY)', Math.round(m.exportOther2Jpy)],
+        ['수출국 기타비용 2 메모', data.exportOther2Note || ''],
+        ['수출국 기타비용 3(JPY)', Math.round(m.exportOther3Jpy)],
+        ['수출국 기타비용 3 메모', data.exportOther3Note || ''],
+        ['총 물품대금(JPY)', Math.round(m.goodsTotalJpy)],
+        ['물류/포워드(JPY)', Math.round(m.logisticsForwardJpy)],
+        ['통관수수료(JPY)', Math.round(m.customsFeeJpy)],
+        ['관세(JPY)', Math.round(m.tariffJpy)],
+        ['소비세(JPY)', Math.round(m.consumptionTaxJpy)],
+        ['총 국제물류비용(JPY)', Math.round(m.intlTotalJpy)],
+        ['수입국 기타비용 1 메모', data.otherImportNote || ''],
+        ['수입국 기타비용 2 메모', data.otherImport2Note || ''],
+        ['총 수입국 비용(JPY)', Math.round(m.importTotalJpy)],
+        ['총 수입원가(JPY)', Math.round(m.totalCostJpy)],
+        ['개당 수입원가(JPY)', Math.round(m.unitCostTotalJpy)],
+        ['목표 마진율(%)', data.targetMarginRate],
+        ['예상 판매가(JPY)', Math.round(m.sellPriceJpy)],
+        ['원가율(%)', m.costRatio.toFixed(1)],
+        ['판매이익금(JPY)', Math.round(m.profitJpy)]
+      ];
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${data.name || 'japan_import'}_cost.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV 파일을 다운로드했습니다.', 'success');
+    }
+
+    function copyRoomShareLink() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', currentRoomId);
+      const text = url.toString();
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('실시간 공유 링크가 복사되었습니다.', 'success');
+      } catch {
+        showToast('링크 복사에 실패했습니다.', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initChart();
+      if (el('roomIdInput')) el('roomIdInput').value = currentRoomId;
+      initBroadcastChannel();
+
+      // 입력 변화 실시간 계산
+      document.querySelectorAll('input, select').forEach((node) => {
+        if (['roomIdInput', 'productNameInput', 'newProductNameInput', 'firebaseConfigTextarea'].includes(node.id)) return;
+        node.addEventListener('input', () => {
+          calculateAll();
+          scheduleSave(false);
+        });
+        node.addEventListener('change', () => {
+          calculateAll();
+          scheduleSave(true);
+        });
+      });
+
+      // 제품명 변경
+      el('productNameInput')?.addEventListener('input', () => {
+        renderProductSelect();
+        scheduleSave(false);
+      });
+
+      // 제품 선택 변경
+      el('productSelect')?.addEventListener('change', (e) => {
+        currentProductId = e.target.value;
+        const found = products.find(p => p.id === currentProductId);
+        if (found) applyProductToForm(found);
+      });
+
+      // 저장 버튼
+      el('btnSaveProduct')?.addEventListener('click', () => {
+        scheduleSave(true);
+        showToast('저장되었습니다.', 'success');
+      });
+
+      // CSV 버튼
+      el('btnCSV')?.addEventListener('click', downloadCSV);
+
+      // 환율 수동 변경 및 새로고침
+      el('fxUsdToJpy')?.addEventListener('input', (e) => {
+        fxRates.usdToJpy = parseFloat(e.target.value) || 155;
+        calculateAll();
+      });
+      el('fxKrwToJpy')?.addEventListener('input', (e) => {
+        fxRates.krwToJpy = parseFloat(e.target.value) || 0.112;
+        calculateAll();
+      });
+      el('btnRefreshFx')?.addEventListener('click', fetchExchangeRates);
+
+      // 이익 분배 일괄 통화 변경
+      el('bulkSplitCurrency')?.addEventListener('change', (e) => {
+        const cur = e.target.value;
+        if (!cur) return;
+        ['splitMakerCurrency', 'splitExporterCurrency', 'splitImporterCurrency'].forEach((id) => {
+          if (el(id)) el(id).value = cur;
+        });
+        e.target.value = '';
+        calculateAll();
+        scheduleSave(true);
+      });
+
+      // 지불 시뮬레이션 일괄 통화 변경
+      el('bulkPayCurrency')?.addEventListener('change', (e) => {
+        const cur = e.target.value;
+        if (!cur) return;
+        ['payDepositCurrency', 'payInterimCurrency', 'payBalanceCurrency'].forEach((id) => {
+          if (el(id)) el(id).value = cur;
+        });
+        e.target.value = '';
+        calculateAll();
+        scheduleSave(true);
+      });
+
+      // 방 접속 / 링크 복사
+      if (el('btnJoinRoom')) {
+        el('btnJoinRoom').addEventListener('click', () => {
+          const nextRoom = (el('roomIdInput').value || '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+          if (!nextRoom) return showToast('방 코드를 입력해주세요.', 'error');
+          currentRoomId = nextRoom;
+          const url = new URL(window.location.href);
+          url.searchParams.set('room', nextRoom);
+          window.history.replaceState({}, '', url.toString());
+          initBroadcastChannel();
+          initFirebase();
+          showToast(`'${nextRoom}' 방에 접속했습니다.`, 'success');
+        });
+      }
+      if (el('btnShareRoomLink')) el('btnShareRoomLink').addEventListener('click', copyRoomShareLink);
+
+      // 새 제품 모달
+      el('btnOpenAddModal')?.addEventListener('click', () => {
+        el('newProductNameInput').value = '';
+        el('duplicateCurrentCheckbox').checked = false;
+        el('modalAddProduct').classList.remove('hidden');
+        el('modalAddProduct').classList.add('flex');
+      });
+      el('btnCancelAdd')?.addEventListener('click', () => {
+        el('modalAddProduct').classList.add('hidden');
+        el('modalAddProduct').classList.remove('flex');
+      });
+      el('btnConfirmAdd')?.addEventListener('click', () => {
+        const name = (el('newProductNameInput').value || '').trim() || `새 제품 ${products.length + 1}`;
+        const dup = el('duplicateCurrentCheckbox').checked;
+        const base = dup ? readFormData() : createDefaultProductData(name);
+        const newProd = { ...base, id: 'prod_' + Date.now(), name, createdAt: Date.now() };
+        products.push(newProd);
+        currentProductId = newProd.id;
+        renderProductSelect();
+        applyProductToForm(newProd);
+        saveLocalProducts();
+        syncProductToCloud(newProd);
+        broadcastSync('state', { products, currentProductId });
+        el('modalAddProduct').classList.add('hidden');
+        el('modalAddProduct').classList.remove('flex');
+        showToast('새 제품이 추가되었습니다.', 'success');
+      });
+
+      // 삭제 모달
+      el('btnOpenDeleteModal')?.addEventListener('click', () => {
+        if (products.length <= 1) {
+          return showToast('최소 1개 이상의 제품이 필요합니다.', 'error');
+        }
+        const cur = products.find(p => p.id === currentProductId);
+        el('deleteConfirmText').textContent = `'${cur?.name || '선택한 제품'}'을 삭제하시겠습니까?`;
+        el('modalDeleteProduct').classList.remove('hidden');
+        el('modalDeleteProduct').classList.add('flex');
+      });
+      el('btnCancelDelete')?.addEventListener('click', () => {
+        el('modalDeleteProduct').classList.add('hidden');
+        el('modalDeleteProduct').classList.remove('flex');
+      });
+      el('btnConfirmDelete')?.addEventListener('click', () => {
+        const delId = currentProductId;
+        products = products.filter(p => p.id !== delId);
+        currentProductId = products[0]?.id || null;
+        deleteProductFromCloud(delId);
+        saveLocalProducts();
+        renderProductSelect();
+        if (products[0]) applyProductToForm(products[0]);
+        broadcastSync('state', { products, currentProductId });
+        el('modalDeleteProduct').classList.add('hidden');
+        el('modalDeleteProduct').classList.remove('flex');
+        showToast('제품이 삭제되었습니다.', 'info');
+      });
+
+      // Firebase 설정 모달
+      if (el('btnOpenFirebaseModal')) {
+        el('btnOpenFirebaseModal').addEventListener('click', () => {
+          el('firebaseConfigTextarea').value = localStorage.getItem(FIREBASE_CFG_KEY) || '';
+          el('modalFirebaseConfig').classList.remove('hidden');
+          el('modalFirebaseConfig').classList.add('flex');
+        });
+      }
+      if (el('btnCancelFirebaseConfig')) {
+        el('btnCancelFirebaseConfig').addEventListener('click', () => {
+          el('modalFirebaseConfig').classList.add('hidden');
+          el('modalFirebaseConfig').classList.remove('flex');
+        });
+      }
+      if (el('btnClearFirebaseConfig')) {
+        el('btnClearFirebaseConfig').addEventListener('click', () => {
+          localStorage.removeItem(FIREBASE_CFG_KEY);
+          el('firebaseConfigTextarea').value = '';
+          el('modalFirebaseConfig').classList.add('hidden');
+          el('modalFirebaseConfig').classList.remove('flex');
+          initFirebase();
+          showToast('설정이 초기화되었습니다.', 'info');
+        });
+      }
+      if (el('btnSaveFirebaseConfig')) {
+        el('btnSaveFirebaseConfig').addEventListener('click', () => {
+          try {
+            const parsed = JSON.parse(el('firebaseConfigTextarea').value.trim());
+            if (!parsed.apiKey || !parsed.projectId) {
+              return showToast('apiKey와 projectId가 필요합니다.', 'error');
+            }
+            localStorage.setItem(FIREBASE_CFG_KEY, JSON.stringify(parsed));
+            el('modalFirebaseConfig').classList.add('hidden');
+            el('modalFirebaseConfig').classList.remove('flex');
+            initFirebase();
+            showToast('연결을 시도합니다.', 'success');
+          } catch {
+            showToast('올바른 JSON 형식이 아닙니다.', 'error');
+          }
+        });
+      }
+
+      initFirebase();
+      fetchExchangeRates();
+
+      // 탭 이탈/새로고침 시 대기 중인 자동저장 즉시 반영
+      window.addEventListener('pagehide', () => {
+        if (hasPendingSave) scheduleSave(true);
+      });
+      window.addEventListener('beforeunload', () => {
+        if (hasPendingSave) scheduleSave(true);
+      });
+    });
+  </script>
+</body>
+</html>
